@@ -10,6 +10,25 @@ const STATUSES = ['New', 'Keyed in', 'Reviewing', 'Approved', 'Rejected', 'Close
 const kb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(2) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB')
 const when = (s) => (s ? new Date(s).toLocaleString('en-MY', { dateStyle: 'medium', timeStyle: 'short' }) : '')
 
+// Status badge: one fixed size for every status, always one line tall,
+// pinned to the top-right of the card no matter how long the title is.
+const BADGE_STYLE = {
+  cursor: 'default',
+  alignSelf: 'flex-start',
+  flex: '0 0 auto',
+  boxSizing: 'border-box',
+  width: 88,
+  height: 26,
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  padding: '0 6px',
+  fontSize: 12,
+  fontWeight: 600,
+  lineHeight: 1,
+  whiteSpace: 'nowrap',
+}
+
 async function fetchFileBlob(file) {
   const { data: { session } } = await db.auth.getSession()
   const res = await fetch('/files/permits/' + file.key.split('/').map(encodeURIComponent).join('/'), { headers: { Authorization: `Bearer ${session?.access_token}` } })
@@ -134,8 +153,9 @@ export default function Permits() {
             return (
               <div key={r.id} className="card" style={{ cursor: 'default' }}>
                 <button type="button" onClick={() => setOpen(isOpen ? null : r.id)} style={{ all: 'unset', cursor: 'pointer', display: 'block', width: '100%' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                    <b>{r.title}</b><span className="chip active" style={{ cursor: 'default' }}>{r.status}</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                    <b style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{r.title}</b>
+                    <span className="chip active" style={BADGE_STYLE}>{r.status}</span>
                   </div>
                   <p style={{ margin: '3px 0 0', fontSize: 12.5 }}>{r.requestor_company} · {r.plant} · {r.request_type} · {r.total_workers} workers</p>
                   <p style={{ margin: '2px 0 0', fontSize: 12, opacity: 0.7 }}>{r.ref} · {when(r.created_at)}</p>
