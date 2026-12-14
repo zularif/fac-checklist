@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { db } from '../../lib/db'
 import { useIsAdmin } from '../../lib/useIsAdmin'
+import { useToast } from '../../context/ToastContext'
 import { expiryState, daysToExpiry } from '../../lib/feHelpers'
 
 const FILTERS = ['All', 'Expiring', 'Expired', 'No date']
@@ -13,6 +14,7 @@ function fmt(d) {
 
 export default function FEList() {
   const isAdmin = useIsAdmin()
+  const toast = useToast()
   const navigate = useNavigate()
   const [units, setUnits] = useState([])
   const [floors, setFloors] = useState([])
@@ -107,14 +109,19 @@ export default function FEList() {
 
   async function saveExpiry(id, value) {
     setSavingId(id)
+    const unit = units.find((u) => u.id === id)
     const { error } = await db
       .from('fire_extinguishers')
       .update({ expiry_date: value || null })
       .eq('id', id)
-    if (error) setMsg(`Couldn't save: ${error.message}`)
-    else {
+    if (error) {
+      const errText = `Couldn't save: ${error.message}`
+      setMsg(errText)
+      toast.error(errText)
+    } else {
       setMsg('')
       setUnits((prev) => prev.map((u) => (u.id === id ? { ...u, expiry_date: value || null } : u)))
+      toast.success(`${unit?.fe_code || 'Extinguisher'} expiry updated to ${fmt(value)}.`)
     }
     setSavingId(null)
   }
@@ -152,7 +159,10 @@ export default function FEList() {
         Status: statusLabel,
       }
     })
-    if (!rows.length) return
+    if (!rows.length) {
+      toast.info('No extinguishers to export.')
+      return
+    }
     const headers = Object.keys(rows[0])
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
     const csv = [headers.join(','), ...rows.map((r) => headers.map((h) => esc(r[h])).join(','))].join('\r\n')
@@ -163,6 +173,7 @@ export default function FEList() {
     const stamp = new Date().toISOString().slice(0, 10)
     a.href = url; a.download = `fire-extinguishers-${stamp}.csv`; a.click()
     URL.revokeObjectURL(url)
+    toast.success(`Exported ${rows.length} extinguisher(s) to CSV.`)
   }
 
   async function renewSelected() {
@@ -175,10 +186,14 @@ export default function FEList() {
       .update({ expiry_date: newDate })
       .in('id', ids)
     if (error) {
-      setMsg(`Couldn't renew: ${error.message}`)
+      const errText = `Couldn't renew: ${error.message}`
+      setMsg(errText)
+      toast.error(errText)
     } else {
+      const okText = `Renewed ${ids.length} extinguisher(s) to ${fmt(newDate)}.`
       setUnits((prev) => prev.map((u) => (ids.includes(u.id) ? { ...u, expiry_date: newDate } : u)))
-      setMsg(`Renewed ${ids.length} extinguisher(s) to ${fmt(newDate)}.`)
+      setMsg(okText)
+      toast.success(okText)
       setSelected(new Set())
       setNewDate('')
       setDateFilter('All')

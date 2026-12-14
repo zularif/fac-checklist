@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { db } from '../lib/db'
 import { useIsAdmin } from '../lib/useIsAdmin'
+import { useToast } from '../context/ToastContext'
 import { buildPermitPdf, buildPermitZip, safe } from '../lib/permitPdf'
 import PushToggle from '../components/PushToggle'
 
@@ -44,6 +45,16 @@ const BADGE_STYLE = {
   fontWeight: 600,
   lineHeight: 1,
   whiteSpace: 'nowrap',
+  border: '1px solid transparent',
+}
+
+const STATUS_COLORS = {
+  New: { background: 'var(--blue)', color: '#fff', borderColor: 'var(--blue)' },
+  'Keyed in': { background: 'var(--blue-tint)', color: 'var(--blue)', borderColor: '#bfdbfe' },
+  Reviewing: { background: 'var(--warning-tint)', color: 'var(--warning)', borderColor: '#fde68a' },
+  Approved: { background: 'var(--success-tint)', color: 'var(--success)', borderColor: '#bbf7d0' },
+  Rejected: { background: 'var(--danger-tint)', color: 'var(--danger)', borderColor: '#fecaca' },
+  Closed: { background: 'var(--surface)', color: 'var(--text-secondary)', borderColor: 'var(--border-strong)' },
 }
 
 const FLAG_BADGE_STYLE = {
@@ -99,6 +110,7 @@ function Row({ label, value }) {
 
 export default function Permits() {
   const isAdmin = useIsAdmin()
+  const toast = useToast()
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [open, setOpen] = useState(null)
@@ -110,13 +122,14 @@ export default function Permits() {
   async function load() {
     setLoading(true)
     const { data, error } = await db.from('permits').select('*').order('created_at', { ascending: false })
-    if (error) setMsg(error.message)
+    if (error) { setMsg(error.message); toast.error(error.message) }
     setRows(data || [])
     setLoading(false)
   }
   useEffect(() => { load() }, [])
 
-  const overdueCount = useMemo(() => rows.filter((r) => isOverOneMonth(r.created_at)).length, [rows])
+  const overdueRows = useMemo(() => rows.filter((r) => isOverOneMonth(r.created_at)), [rows])
+  const overdueCount = overdueRows.length
 
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -127,26 +140,88 @@ export default function Permits() {
     })
   }, [rows, filter, search])
 
+  async function copyLink() {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(link)
+      } else {
+        const ta = document.createElement('textarea')
+        ta.value = link
+        ta.style.position = 'fixed'
+        ta.style.opacity = '0'
+        document.body.appendChild(ta)
+        ta.select()
+        document.execCommand('copy')
+        ta.remove()
+      }
+      toast.success('Vendor application link copied.')
+    } catch {
+      toast.error('Could not copy link. Please copy it manually.')
+    }
+  }
+
   async function setStatus(r, status) {
     setBusy(true); setMsg('')
     const { error } = await db.rpc('permit_set_status', { id: r.id, status })
     setBusy(false)
-    if (error) setMsg(error.message); else setRows((all) => all.map((x) => (x.id === r.id ? { ...x, status } : x)))
+    if (error) {
+      setMsg(error.message)
+      toast.error(error.message)
+    } else {
+      setRows((all) => all.map((x) => (x.id === r.id ? { ...x, status } : x)))
+      toast.success(`${r.ref} marked as ${status}.`)
+    }
   }
   async function remove(r) {
     if (!window.confirm(`Delete application ${r.ref} and its uploaded files? This cannot be undone.`)) return
     setBusy(true); setMsg('')
     const { error } = await db.rpc('permit_delete', { id: r.id })
     setBusy(false)
-    if (error) setMsg(error.message); else { setOpen(null); load() }
+    if (error) {
+      setMsg(error.message)
+      toast.error(error.message)
+    } else {
+      setOpen(null)
+      toast.success(`Deleted ${r.ref}.`)
+      load()
+    }
+  }
+  async function removeAllOverdue() {
+    if (!overdueRows.length) return
+    if (!window.confirm(`Delete all ${overdueRows.length} application(s) older than 1 month and their uploaded files? This cannot be undone.`)) return
+    setBusy(true); setMsg('')
+    let deleted = 0
+    const failed = []
+    for (const r of overdueRows) {
+      const { error } = await db.rpc('permit_delete', { id: r.id })
+      if (error) failed.push(r.ref)
+      else deleted++
+    }
+    setBusy(false)
+    if (failed.length) {
+      const errText = `Deleted ${deleted}, but failed to delete: ${failed.join(', ')}.`
+      setMsg(errText)
+      toast.error(errText)
+    } else {
+      toast.success(`Deleted ${deleted} application(s) older than 1 month.`)
+    }
+    setOpen(null)
+    load()
   }
   async function get(f) {
     setMsg('')
-    try { await downloadFile(f) } catch (e) { setMsg(e.message) }
+    try { await downloadFile(f) } catch (e) { setMsg(e.message); toast.error(e.message) }
   }
   async function getPdf(r) {
     setBusy(true); setMsg('')
-    try { saveBlob(await buildPermitPdf(r), `${safe(r.ref)}_Application.pdf`) } catch (e) { setMsg('Could not create the PDF: ' + e.message) }
+    try {
+      saveBlob(await buildPermitPdf(r), `${safe(r.ref)}_Application.pdf`)
+      toast.success(`Downloaded ${r.ref} PDF.`)
+    } catch (e) {
+      const errText = 'Could not create the PDF: ' + e.message
+      setMsg(errText)
+      toast.error(errText)
+    }
     setBusy(false)
   }
   async function getZip(r) {
@@ -154,8 +229,14 @@ export default function Permits() {
     try {
       const blob = await buildPermitZip(r, fetchBlobSafe, (i, n) => setMsg(`Adding document ${i} of ${n}…`))
       saveBlob(blob, `${safe(r.ref)}_${safe(r.requestor_company)}.zip`)
-      setMsg(`ZIP ready: application PDF + ${(r.files || []).length} document(s), ${kb(blob.size)}. If it will not open, tell the developer the size shown here.`)
-    } catch (e) { setMsg('Could not create the ZIP: ' + e.message) }
+      const okText = `ZIP ready: application PDF + ${(r.files || []).length} document(s), ${kb(blob.size)}.`
+      setMsg(okText + ' If it will not open, tell the developer the size shown here.')
+      toast.success(okText)
+    } catch (e) {
+      const errText = 'Could not create the ZIP: ' + e.message
+      setMsg(errText)
+      toast.error(errText)
+    }
     setBusy(false)
   }
 
@@ -164,9 +245,14 @@ export default function Permits() {
   return (
     <div className="screen">
       <p className="page-title">Vendor work permits</p>
-      <p className="page-sub" style={{ margin: '0 0 8px' }}>
-        Vendor link: <a href="/vendor-permit.html" target="_blank" rel="noreferrer">{link}</a>
-      </p>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', margin: '0 0 8px' }}>
+        <p className="page-sub" style={{ margin: 0, overflowWrap: 'anywhere' }}>
+          Vendor link: <a href="/vendor-permit.html" target="_blank" rel="noreferrer">{link}</a>
+        </p>
+        <button type="button" className="btn-secondary" style={{ width: 'auto', minHeight: 32, padding: '4px 10px', fontSize: 12.5 }} onClick={copyLink}>
+          <i className="ti ti-copy" aria-hidden="true" />Copy link
+        </button>
+      </div>
       <PushToggle />
       <input type="search" placeholder="Search reference, company, title…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ marginBottom: 8 }} />
       <div className="chip-row">
@@ -188,12 +274,25 @@ export default function Permits() {
         </button>
       </div>
       {overdueCount > 0 && (
-        <div className="banner-danger" role="status" style={{ alignItems: 'center' }}>
-          <i className="ti ti-flag-filled" aria-hidden="true" />
-          <span>
-            <b>{overdueCount} application{overdueCount > 1 ? 's are' : ' is'} over 1 month old.</b>{' '}
-            Advised to delete {isAdmin ? 'after downloading any needed documents.' : '— please ask an Admin to delete them.'}
+        <div className="banner-danger" role="status" style={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flex: '1 1 220px' }}>
+            <i className="ti ti-flag-filled" aria-hidden="true" />
+            <span>
+              <b>{overdueCount} application{overdueCount > 1 ? 's are' : ' is'} over 1 month old.</b>{' '}
+              Advised to delete {isAdmin ? 'after downloading any needed documents.' : '— please ask an Admin to delete them.'}
+            </span>
           </span>
+          {isAdmin && (
+            <button
+              type="button"
+              className="btn-secondary"
+              style={{ width: 'auto', minHeight: 34, padding: '5px 12px', fontSize: 12.5, color: '#fff', background: 'var(--danger)', borderColor: 'var(--danger)' }}
+              disabled={busy}
+              onClick={removeAllOverdue}
+            >
+              <i className="ti ti-trash" aria-hidden="true" />Delete all &gt; 1 month ({overdueCount})
+            </button>
+          )}
         </div>
       )}
       {msg && <p className="error-text" role="alert">{msg}</p>}
@@ -204,6 +303,7 @@ export default function Permits() {
             const isOpen = open === r.id
             const overdue = isOverOneMonth(r.created_at)
             const days = overdue ? ageDays(r.created_at) : 0
+            const badgeStyle = { ...BADGE_STYLE, ...(STATUS_COLORS[r.status] || STATUS_COLORS.Closed) }
             return (
               <div key={r.id} className="card" style={{ cursor: 'default', borderColor: overdue ? 'var(--danger)' : undefined }}>
                 <button type="button" onClick={() => setOpen(isOpen ? null : r.id)} style={{ all: 'unset', cursor: 'pointer', display: 'block', width: '100%' }}>
@@ -215,7 +315,7 @@ export default function Permits() {
                           <i className="ti ti-flag-filled" aria-hidden="true" />&gt; 1 month
                         </span>
                       )}
-                      <span className="chip active" style={BADGE_STYLE}>{r.status}</span>
+                      <span className="chip" style={badgeStyle}>{r.status}</span>
                     </div>
                   </div>
                   <p style={{ margin: '3px 0 0', fontSize: 12.5 }}>{r.requestor_company} · {r.plant} · {r.request_type} · {r.total_workers} workers</p>
