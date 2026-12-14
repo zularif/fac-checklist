@@ -7,8 +7,25 @@ import PushToggle from '../components/PushToggle'
 // Vendor work permit applications submitted from /vendor-permit.html.
 // Staff can read them, download the uploaded documents and set a status.
 const STATUSES = ['New', 'Keyed in', 'Reviewing', 'Approved', 'Rejected', 'Closed']
+const OVER_ONE_MONTH = 'Over 1 month'
 const kb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(2) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB')
 const when = (s) => (s ? new Date(s).toLocaleString('en-MY', { dateStyle: 'medium', timeStyle: 'short' }) : '')
+
+function isOverOneMonth(s) {
+  if (!s) return false
+  const created = new Date(s)
+  if (Number.isNaN(created.getTime())) return false
+  const cutoff = new Date()
+  cutoff.setMonth(cutoff.getMonth() - 1)
+  return created < cutoff
+}
+
+function ageDays(s) {
+  if (!s) return 0
+  const created = new Date(s)
+  if (Number.isNaN(created.getTime())) return 0
+  return Math.max(0, Math.floor((Date.now() - created.getTime()) / 86400000))
+}
 
 // Status badge: one fixed size for every status, always one line tall,
 // pinned to the top-right of the card no matter how long the title is.
@@ -27,6 +44,16 @@ const BADGE_STYLE = {
   fontWeight: 600,
   lineHeight: 1,
   whiteSpace: 'nowrap',
+}
+
+const FLAG_BADGE_STYLE = {
+  ...BADGE_STYLE,
+  width: 'auto',
+  gap: 4,
+  padding: '0 8px',
+  background: 'var(--danger-tint)',
+  color: 'var(--danger)',
+  borderColor: 'var(--danger)',
 }
 
 async function fetchFileBlob(file) {
@@ -89,10 +116,15 @@ export default function Permits() {
   }
   useEffect(() => { load() }, [])
 
+  const overdueCount = useMemo(() => rows.filter((r) => isOverOneMonth(r.created_at)).length, [rows])
+
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase()
-    return rows.filter((r) => (filter === 'All' || r.status === filter) &&
-      (!q || [r.ref, r.title, r.requestor_company, r.requestor_name, r.plant, r.data?.host?.name, r.data?.host?.email].some((v) => String(v || '').toLowerCase().includes(q))))
+    return rows.filter((r) => {
+      const matchesFilter = filter === 'All' || (filter === OVER_ONE_MONTH ? isOverOneMonth(r.created_at) : r.status === filter)
+      const matchesSearch = !q || [r.ref, r.title, r.requestor_company, r.requestor_name, r.plant, r.data?.host?.name, r.data?.host?.email].some((v) => String(v || '').toLowerCase().includes(q))
+      return matchesFilter && matchesSearch
+    })
   }, [rows, filter, search])
 
   async function setStatus(r, status) {
@@ -143,25 +175,66 @@ export default function Permits() {
             {s}{s !== 'All' ? ` (${rows.filter((r) => r.status === s).length})` : ` (${rows.length})`}
           </button>
         ))}
+        <button
+          type="button"
+          className={'chip' + (filter === OVER_ONE_MONTH ? ' active' : '')}
+          style={filter === OVER_ONE_MONTH
+            ? { background: 'var(--danger)', borderColor: 'var(--danger)', color: '#fff' }
+            : overdueCount > 0 ? { color: 'var(--danger)', borderColor: 'var(--danger)' } : undefined}
+          onClick={() => setFilter(OVER_ONE_MONTH)}
+        >
+          <i className="ti ti-flag-filled" aria-hidden="true" style={{ marginRight: 4 }} />
+          {OVER_ONE_MONTH} ({overdueCount})
+        </button>
       </div>
+      {overdueCount > 0 && (
+        <div className="banner-danger" role="status" style={{ alignItems: 'center' }}>
+          <i className="ti ti-flag-filled" aria-hidden="true" />
+          <span>
+            <b>{overdueCount} application{overdueCount > 1 ? 's are' : ' is'} over 1 month old.</b>{' '}
+            Advised to delete {isAdmin ? 'after downloading any needed documents.' : '— please ask an Admin to delete them.'}
+          </span>
+        </div>
+      )}
       {msg && <p className="error-text" role="alert">{msg}</p>}
       {loading ? <p className="center-msg">Loading…</p> : shown.length === 0 ? <p className="center-msg">No applications found.</p> : (
         <div className="card-grid">
           {shown.map((r) => {
             const d = r.data || {}
             const isOpen = open === r.id
+            const overdue = isOverOneMonth(r.created_at)
+            const days = overdue ? ageDays(r.created_at) : 0
             return (
-              <div key={r.id} className="card" style={{ cursor: 'default' }}>
+              <div key={r.id} className="card" style={{ cursor: 'default', borderColor: overdue ? 'var(--danger)' : undefined }}>
                 <button type="button" onClick={() => setOpen(isOpen ? null : r.id)} style={{ all: 'unset', cursor: 'pointer', display: 'block', width: '100%' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
                     <b style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{r.title}</b>
-                    <span className="chip active" style={BADGE_STYLE}>{r.status}</span>
+                    <div style={{ display: 'flex', gap: 6, flexShrink: 0, alignItems: 'center' }}>
+                      {overdue && (
+                        <span className="chip" style={FLAG_BADGE_STYLE} title={`Submitted ${days} days ago — advised to delete`}>
+                          <i className="ti ti-flag-filled" aria-hidden="true" />&gt; 1 month
+                        </span>
+                      )}
+                      <span className="chip active" style={BADGE_STYLE}>{r.status}</span>
+                    </div>
                   </div>
                   <p style={{ margin: '3px 0 0', fontSize: 12.5 }}>{r.requestor_company} · {r.plant} · {r.request_type} · {r.total_workers} workers</p>
-                  <p style={{ margin: '2px 0 0', fontSize: 12, opacity: 0.7 }}>{r.ref} · {when(r.created_at)}</p>
+                  <p style={{ margin: '2px 0 0', fontSize: 12, opacity: 0.7 }}>
+                    {r.ref} · {when(r.created_at)}
+                    {overdue && <span style={{ color: 'var(--danger)', fontWeight: 600 }}> · {days}d old (advised to delete)</span>}
+                  </p>
                 </button>
                 {isOpen && (
                   <div style={{ marginTop: 10, borderTop: '1px solid var(--border)', paddingTop: 8 }}>
+                    {overdue && (
+                      <div className="banner-danger" style={{ alignItems: 'center', margin: '0 0 10px' }}>
+                        <i className="ti ti-flag-filled" aria-hidden="true" />
+                        <span>
+                          <b>Over 1 month old ({days} days):</b> Advised to delete this application
+                          {isAdmin ? ' after downloading any required documents.' : ' — please ask an Admin to delete it.'}
+                        </span>
+                      </div>
+                    )}
                     <Row label="Requestor" value={`${r.requestor_name} (${r.requestor_position}) · ${r.requestor_contact}`} />
                     <Row label="Host (Part A)" value={d.host?.name ? `${d.host.name} · ${d.host.email}${d.host.phone ? ' · ' + d.host.phone : ''}` : ''} />
                     <Row label="Work" value={r.description} />
@@ -197,7 +270,23 @@ export default function Permits() {
                           {STATUSES.map((s) => <option key={s}>{s}</option>)}
                         </select>
                       </label>
-                      {isAdmin && <button type="button" className="btn-secondary" style={{ width: 'auto', padding: '6px 12px', color: 'var(--danger)' }} disabled={busy} onClick={() => remove(r)}><i className="ti ti-trash" aria-hidden="true" />Delete</button>}
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          className="btn-secondary"
+                          style={{
+                            width: 'auto',
+                            padding: '6px 12px',
+                            color: 'var(--danger)',
+                            background: overdue ? 'var(--danger-tint)' : undefined,
+                            borderColor: overdue ? 'var(--danger)' : undefined,
+                          }}
+                          disabled={busy}
+                          onClick={() => remove(r)}
+                        >
+                          <i className="ti ti-trash" aria-hidden="true" />Delete
+                        </button>
+                      )}
                     </div>
                   </div>
                 )}
