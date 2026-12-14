@@ -81,7 +81,15 @@ button{font:inherit;cursor:pointer}
 .success h3{margin:0 0 6px;color:var(--ok)}
 .warn{background:#fdecea;border:1px solid #f5c2c0;padding:10px 12px;border-radius:6px;color:var(--err);margin-bottom:12px;display:none}
 .notice{border:2px solid var(--amber);border-radius:var(--r);margin-bottom:16px;overflow:hidden;background:#fffaf0}
-.notice .nhead{background:var(--amber);color:var(--navy);font-weight:800;padding:8px 14px;letter-spacing:.3px}
+.notice .nhead{background:var(--amber);color:var(--navy);font-weight:800;padding:8px 14px;letter-spacing:.3px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.notice .ntoggle{background:var(--navy);color:#fff;border:0;border-radius:4px;padding:4px 10px;font-size:12px;font-weight:600;cursor:pointer}
+.notice.collapsed .nbody{display:none}
+.draft-bar{display:none;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#e8f2ff;border:1px solid #bfdbfe;border-left:4px solid var(--navy);border-radius:6px;padding:8px 12px;margin-bottom:14px;font-size:13px;color:var(--navy)}
+.draft-bar.show{display:flex}
+.draft-bar button{background:#fff;border:1px solid #b9c0cc;color:var(--err);border-radius:5px;padding:4px 10px;font-size:12px;font-weight:600}
+.size-meter{margin:4px 0 10px;font-size:12.5px;font-weight:600;color:var(--navy2)}
+.size-meter.warn{color:#9a6200}
+.size-meter.over{color:var(--err)}
 .notice .nbody{padding:12px 14px}
 .notice p{margin:0 0 6px}
 .notice ol{margin:6px 0 10px;padding-left:22px}
@@ -102,8 +110,8 @@ button{font:inherit;cursor:pointer}
 
 <main>
 
-<section class="notice" aria-label="Important notice">
-  <div class="nhead">&#9888; NOTICE &ndash; Effective 16 November 2026</div>
+<section class="notice" id="noticeBox" aria-label="Important notice">
+  <div class="nhead"><span>&#9888; NOTICE &ndash; Effective 16 November 2026</span><button type="button" class="ntoggle" id="noticeToggle" aria-expanded="true">Hide notice</button></div>
   <div class="nbody">
     <p>Effective on <b>16 November 2026</b>, all vendors must use the updated PTW forms, checklists, and supporting documents listed below:</p>
     <ol>
@@ -115,6 +123,8 @@ button{font:inherit;cursor:pointer}
     <div class="qrs"><figure class="qr"><a href="https://drive.google.com/drive/folders/1_F5QNsaHE0wvnBwM4mH2MPniMzcF4pxi?usp=sharing" target="_blank" rel="noopener noreferrer" aria-label="INDUCTION VIDEO"><svg viewBox="0 0 41 41" class="segno"><path fill="#fff" d="M0 0h41v41h-41z"/><path class="qrline" stroke="#14213d" d="M2 2.5h7m1 0h2m7 0h1m1 0h1m5 0h1m1 0h2m1 0h7m-37 1h1m5 0h1m1 0h1m3 0h1m1 0h2m1 0h2m1 0h6m2 0h1m1 0h1m5 0h1m-37 1h1m1 0h3m1 0h1m2 0h1m1 0h2m1 0h3m2 0h1m3 0h1m1 0h2m3 0h1m1 0h3m1 0h1m-37 1h1m1 0h3m1 0h1m1 0h1m2 0h3m1 0h3m4 0h1m1 0h3m3 0h1m1 0h3m1 0h1m-37 1h1m1 0h3m1 0h1m3 0h4m1 0h1m3 0h1m5 0h4m1 0h1m1 0h3m1 0h1m-37 1h1m5 0h1m2 0h2m1 0h3m3 0h4m2 0h2m4 0h1m5 0h1m-37 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-29 1h4m2 0h2m1 0h3m3 0h2m1 0h3m-29 1h1m1 0h2m1 0h3m3 0h2m1 0h1m1 0h3m1 0h4m4 0h1m1 0h1m2 0h1m1 0h2m-37 1h2m1 0h1m6 0h1m4 0h1m3 0h5m1 0h2m1 0h2m1 0h1m2 0h2m-35 1h1m1 0h1m2 0h3m1 0h5m1 0h3m3 0h2m1 0h1m5 0h1m2 0h1m-35 1h1m1 0h1m2 0h1m1 0h2m1 0h1m2 0h3m6 0h2m1 0h2m6 0h2m-34 1h1m4 0h2m2 0h2m3 0h1m1 0h1m4 0h6m1 0h2m1 0h1m1 0h3m-36 1h1m1 0h1m1 0h1m1 0h3m2 0h1m1 0h1m1 0h2m1 0h1m2 0h1m1 0h1m1 0h3m1 0h4m1 0h1m-34 1h1m3 0h2m1 0h1m2 0h2m3 0h1m1 0h1m4 0h1m3 0h2m2 0h1m1 0h2m-35 1h1m1 0h1m4 0h2m2 0h1m3 0h1m2 0h3m1 0h1m4 0h1m2 0h2m2 0h2m-37 1h1m2 0h1m2 0h2m2 0h2m1 0h3m2 0h1m2 0h2m1 0h1m2 0h2m2 0h1m1 0h3m-35 1h1m1 0h3m2 0h1m1 0h2m3 0h1m4 0h1m2 0h3m1 0h2m1 0h1m3 0h3m-37 1h1m5 0h1m7 0h2m4 0h1m4 0h4m1 0h1m3 0h3m-36 1h2m2 0h1m3 0h1m2 0h1m1 0h5m4 0h2m3 0h3m1 0h2m1 0h1m-35 1h7m1 0h1m3 0h1m1 0h1m1 0h3m1 0h1m1 0h1m2 0h4m1 0h2m3 0h1m-37 1h2m3 0h1m3 0h3m1 0h5m1 0h3m1 0h1m1 0h1m7 0h1m1 0h2m-37 1h1m2 0h2m1 0h1m2 0h1m1 0h1m1 0h2m1 0h2m5 0h2m3 0h1m1 0h2m-32 1h1m1 0h2m6 0h5m1 0h1m3 0h1m1 0h2m1 0h2m3 0h1m1 0h4m-33 1h1m2 0h1m6 0h3m1 0h1m1 0h2m1 0h1m1 0h1m1 0h2m1 0h4m1 0h3m-33 1h1m2 0h2m1 0h3m2 0h3m1 0h1m1 0h5m2 0h2m2 0h1m2 0h2m-36 1h6m1 0h1m2 0h1m2 0h1m2 0h1m1 0h2m1 0h1m1 0h3m3 0h1m2 0h3m-36 1h1m1 0h1m2 0h1m5 0h2m2 0h1m2 0h5m1 0h1m3 0h4m4 0h1m-34 1h1m1 0h5m5 0h2m1 0h5m2 0h1m2 0h5m-25 1h1m1 0h1m1 0h1m2 0h2m1 0h1m2 0h1m1 0h3m2 0h1m3 0h1m1 0h3m-37 1h7m1 0h2m1 0h6m1 0h1m1 0h2m2 0h1m3 0h1m1 0h1m1 0h1m1 0h1m1 0h1m-37 1h1m5 0h1m1 0h1m3 0h1m2 0h4m5 0h1m1 0h3m3 0h1m2 0h2m-37 1h1m1 0h3m1 0h1m2 0h5m1 0h7m1 0h1m2 0h1m1 0h6m1 0h1m-36 1h1m1 0h3m1 0h1m1 0h1m1 0h2m1 0h2m1 0h1m2 0h1m1 0h1m1 0h1m3 0h4m1 0h5m-37 1h1m1 0h3m1 0h1m1 0h1m1 0h1m10 0h3m3 0h1m2 0h1m1 0h1m-33 1h1m5 0h1m3 0h3m1 0h3m1 0h2m2 0h6m3 0h4m-35 1h7m1 0h1m1 0h3m2 0h1m1 0h3m2 0h4m6 0h2m1 0h2"/></svg></a><figcaption>INDUCTION VIDEO</figcaption></figure><figure class="qr"><a href="https://forms.cloud.microsoft/pages/responsepage.aspx?id=KAZu2oP8r0yd0nMGHLqxZ9dyhvp2CtpOoonCKBYniatUQlk1VzFPNEJSS1g4WE1RT0UxN1hNUFJRMC4u&amp;route=shorturl" target="_blank" rel="noopener noreferrer" aria-label="INDUCTION TEST"><svg viewBox="0 0 53 53" class="segno"><path fill="#fff" d="M0 0h53v53h-53z"/><path class="qrline" stroke="#14213d" d="M2 2.5h7m2 0h1m1 0h2m3 0h2m5 0h3m1 0h1m1 0h2m4 0h3m2 0h1m1 0h7m-49 1h1m5 0h1m2 0h1m2 0h2m2 0h2m3 0h2m1 0h1m1 0h1m2 0h1m1 0h1m1 0h1m1 0h6m1 0h1m5 0h1m-49 1h1m1 0h3m1 0h1m1 0h1m3 0h2m1 0h2m1 0h4m3 0h1m1 0h2m3 0h1m1 0h1m4 0h2m1 0h1m1 0h3m1 0h1m-49 1h1m1 0h3m1 0h1m1 0h1m2 0h7m3 0h1m1 0h2m1 0h1m2 0h3m1 0h1m1 0h3m1 0h1m2 0h1m1 0h3m1 0h1m-49 1h1m1 0h3m1 0h1m1 0h1m1 0h2m3 0h1m2 0h1m2 0h7m1 0h2m1 0h1m2 0h1m1 0h1m4 0h1m1 0h3m1 0h1m-49 1h1m5 0h1m1 0h2m1 0h1m1 0h4m1 0h1m3 0h1m3 0h1m1 0h1m2 0h5m1 0h2m3 0h1m5 0h1m-49 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-41 1h1m1 0h4m3 0h1m1 0h2m1 0h1m3 0h1m1 0h1m2 0h1m2 0h2m1 0h1m2 0h1m-41 1h1m1 0h5m4 0h1m2 0h6m1 0h6m4 0h1m2 0h1m1 0h2m2 0h1m1 0h5m-45 1h1m6 0h3m4 0h4m4 0h2m1 0h1m1 0h3m4 0h1m4 0h3m1 0h3m-46 1h1m1 0h1m1 0h2m4 0h1m1 0h3m2 0h4m2 0h5m3 0h2m3 0h1m2 0h2m2 0h1m1 0h2m-49 1h1m3 0h1m2 0h1m1 0h4m2 0h1m1 0h2m5 0h1m2 0h2m3 0h1m1 0h1m9 0h1m2 0h1m-42 1h4m5 0h1m4 0h1m2 0h2m1 0h1m2 0h3m1 0h7m3 0h1m4 0h1m-49 1h2m7 0h4m1 0h2m1 0h1m1 0h1m2 0h1m5 0h4m3 0h1m1 0h1m4 0h2m3 0h1m-47 1h1m1 0h1m1 0h3m1 0h1m3 0h2m1 0h1m1 0h1m1 0h1m1 0h1m2 0h2m1 0h1m2 0h3m2 0h5m3 0h1m1 0h3m-47 1h1m1 0h2m1 0h3m2 0h2m4 0h1m4 0h1m2 0h1m1 0h5m2 0h2m1 0h2m1 0h2m1 0h2m2 0h1m-49 1h2m2 0h4m3 0h2m1 0h4m1 0h1m2 0h1m1 0h3m2 0h2m2 0h4m2 0h5m2 0h1m-46 1h1m1 0h1m1 0h1m3 0h2m1 0h3m4 0h1m4 0h1m5 0h3m4 0h1m3 0h4m-45 1h2m1 0h2m1 0h5m2 0h2m1 0h1m1 0h1m1 0h1m1 0h5m6 0h1m1 0h1m4 0h2m3 0h1m1 0h2m-49 1h1m2 0h2m2 0h2m3 0h5m3 0h1m4 0h1m1 0h2m1 0h1m1 0h1m1 0h1m8 0h2m2 0h2m-49 1h3m1 0h1m1 0h1m2 0h2m3 0h1m3 0h1m2 0h5m3 0h1m1 0h1m2 0h3m1 0h3m1 0h1m3 0h1m1 0h1m-49 1h2m2 0h2m1 0h8m1 0h2m1 0h1m2 0h1m1 0h1m4 0h3m3 0h1m1 0h1m3 0h5m1 0h1m-44 1h5m1 0h1m3 0h1m1 0h2m4 0h6m1 0h1m2 0h1m1 0h2m2 0h8m1 0h2m-49 1h1m1 0h1m1 0h1m3 0h2m1 0h2m7 0h3m3 0h1m1 0h3m2 0h3m1 0h2m1 0h1m3 0h1m2 0h2m-49 1h3m1 0h1m1 0h1m1 0h2m1 0h2m1 0h2m1 0h6m1 0h1m1 0h2m1 0h3m3 0h2m1 0h1m1 0h1m1 0h1m1 0h3m1 0h1m-48 1h2m1 0h1m3 0h3m3 0h2m1 0h1m1 0h1m2 0h1m3 0h2m2 0h3m3 0h2m1 0h2m3 0h4m-46 1h7m3 0h2m5 0h9m1 0h1m2 0h3m1 0h1m1 0h1m1 0h9m-49 1h2m2 0h2m4 0h1m2 0h1m1 0h7m2 0h5m1 0h1m1 0h2m3 0h1m1 0h3m3 0h1m1 0h2m-49 1h1m3 0h6m1 0h1m1 0h2m1 0h1m2 0h3m3 0h1m3 0h3m2 0h3m2 0h1m2 0h3m1 0h3m-47 1h1m1 0h1m2 0h5m2 0h1m1 0h1m1 0h2m1 0h1m1 0h2m3 0h3m1 0h1m4 0h1m1 0h1m-40 1h1m1 0h1m3 0h2m2 0h5m1 0h1m2 0h1m1 0h3m3 0h1m1 0h1m1 0h3m1 0h1m1 0h7m1 0h1m1 0h2m-48 1h1m1 0h1m1 0h1m1 0h2m1 0h3m3 0h4m1 0h1m2 0h1m1 0h1m1 0h3m2 0h2m1 0h3m2 0h3m4 0h1m-49 1h3m1 0h1m1 0h4m1 0h1m2 0h1m2 0h2m4 0h1m7 0h1m1 0h4m1 0h2m1 0h1m1 0h2m-44 1h3m3 0h1m1 0h1m1 0h4m1 0h1m1 0h2m1 0h1m1 0h2m3 0h4m4 0h1m2 0h1m1 0h1m1 0h1m3 0h1m-47 1h7m2 0h1m2 0h1m1 0h1m3 0h1m2 0h1m2 0h1m2 0h2m1 0h2m4 0h3m2 0h1m2 0h1m2 0h1m-49 1h1m6 0h3m3 0h3m1 0h3m1 0h6m3 0h2m5 0h2m1 0h1m2 0h1m3 0h1m-48 1h1m2 0h1m2 0h1m2 0h1m2 0h2m3 0h1m3 0h2m8 0h1m3 0h3m1 0h2m1 0h3m1 0h1m1 0h1m-42 1h2m4 0h1m3 0h3m1 0h5m3 0h2m1 0h1m2 0h1m1 0h1m1 0h1m2 0h2m2 0h2m-47 1h1m3 0h4m1 0h2m1 0h1m1 0h2m1 0h3m1 0h4m7 0h3m1 0h3m1 0h2m1 0h1m1 0h3m-48 1h3m3 0h1m1 0h4m3 0h4m2 0h1m2 0h1m4 0h1m4 0h1m4 0h1m2 0h2m3 0h1m-49 1h3m3 0h1m1 0h2m4 0h1m1 0h1m1 0h1m1 0h1m1 0h5m4 0h1m1 0h1m1 0h3m1 0h9m-40 1h2m1 0h2m2 0h1m1 0h2m2 0h2m3 0h1m1 0h4m1 0h1m1 0h1m1 0h1m2 0h1m3 0h3m-47 1h7m3 0h1m3 0h2m2 0h3m1 0h1m1 0h1m1 0h1m1 0h1m2 0h2m1 0h1m1 0h3m1 0h1m1 0h1m1 0h1m2 0h2m-49 1h1m5 0h1m1 0h2m1 0h1m2 0h1m2 0h1m3 0h2m3 0h1m1 0h3m1 0h3m5 0h1m3 0h1m-45 1h1m1 0h3m1 0h1m1 0h2m5 0h6m1 0h5m3 0h1m3 0h1m1 0h1m3 0h7m1 0h1m-49 1h1m1 0h3m1 0h1m1 0h3m4 0h1m2 0h2m1 0h1m1 0h1m1 0h2m1 0h3m4 0h1m1 0h1m2 0h5m2 0h2m-49 1h1m1 0h3m1 0h1m1 0h1m3 0h1m1 0h1m2 0h2m3 0h4m2 0h4m1 0h1m2 0h1m2 0h1m3 0h1m2 0h1m-47 1h1m5 0h1m3 0h4m3 0h3m1 0h3m1 0h1m1 0h2m1 0h1m2 0h1m5 0h1m1 0h2m5 0h1m-49 1h7m1 0h1m1 0h2m2 0h2m2 0h1m4 0h1m1 0h2m4 0h1m1 0h5m3 0h1m3 0h1m1 0h2"/></svg></a><figcaption>INDUCTION TEST</figcaption></figure><figure class="qr"><a href="https://drive.google.com/drive/folders/1DvQQwgBxLftsUZnRR3MPMTwYdVpPX76O?usp=sharing" target="_blank" rel="noopener noreferrer" aria-label="PTW PACKAGE"><svg viewBox="0 0 41 41" class="segno"><path fill="#fff" d="M0 0h41v41h-41z"/><path class="qrline" stroke="#14213d" d="M2 2.5h7m6 0h2m1 0h1m3 0h1m2 0h1m2 0h2m2 0h7m-37 1h1m5 0h1m1 0h1m1 0h1m1 0h1m2 0h2m4 0h2m1 0h3m1 0h1m1 0h1m5 0h1m-37 1h1m1 0h3m1 0h1m1 0h3m1 0h3m1 0h1m1 0h1m2 0h2m1 0h1m1 0h1m3 0h1m1 0h3m1 0h1m-37 1h1m1 0h3m1 0h1m1 0h1m1 0h2m1 0h2m1 0h2m2 0h2m2 0h2m2 0h1m1 0h1m1 0h3m1 0h1m-37 1h1m1 0h3m1 0h1m2 0h1m2 0h1m2 0h1m1 0h5m1 0h3m2 0h1m1 0h1m1 0h3m1 0h1m-37 1h1m5 0h1m6 0h1m1 0h1m4 0h1m5 0h1m1 0h1m1 0h1m5 0h1m-37 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-29 1h3m1 0h1m2 0h2m2 0h2m5 0h3m-29 1h1m5 0h1m1 0h2m1 0h4m2 0h1m1 0h5m2 0h5m2 0h3m-36 1h2m1 0h3m1 0h1m1 0h2m1 0h3m1 0h1m2 0h1m3 0h1m1 0h1m1 0h3m1 0h5m-36 1h2m1 0h4m1 0h1m2 0h1m2 0h3m3 0h3m1 0h4m1 0h2m3 0h3m-37 1h1m3 0h2m1 0h4m1 0h1m2 0h2m1 0h2m3 0h1m2 0h2m2 0h2m1 0h1m2 0h1m-34 1h2m1 0h1m3 0h2m1 0h3m3 0h2m2 0h2m2 0h2m1 0h2m1 0h1m2 0h1m-34 1h2m5 0h3m1 0h3m1 0h6m3 0h3m1 0h1m1 0h1m1 0h1m-34 1h2m1 0h6m1 0h1m2 0h1m1 0h2m2 0h1m5 0h1m2 0h4m1 0h2m-36 1h2m2 0h1m2 0h1m2 0h1m7 0h1m2 0h2m2 0h2m1 0h1m1 0h1m1 0h4m-36 1h4m1 0h1m1 0h1m1 0h3m1 0h2m1 0h1m2 0h1m2 0h1m2 0h1m1 0h5m1 0h1m1 0h1m-34 1h1m1 0h1m1 0h3m1 0h6m1 0h3m1 0h1m5 0h4m1 0h1m1 0h1m-34 1h1m3 0h5m2 0h1m1 0h3m1 0h1m2 0h3m2 0h5m4 0h1m-36 1h2m2 0h1m1 0h3m1 0h1m1 0h1m1 0h2m3 0h1m5 0h2m3 0h1m1 0h1m2 0h1m-36 1h2m1 0h4m1 0h1m3 0h2m2 0h1m4 0h1m1 0h4m1 0h2m1 0h2m-34 1h2m2 0h1m2 0h1m1 0h2m1 0h2m3 0h1m1 0h1m2 0h2m1 0h4m3 0h1m1 0h3m-36 1h1m1 0h1m1 0h2m2 0h2m4 0h2m1 0h1m1 0h1m1 0h1m3 0h8m1 0h2m-37 1h2m1 0h2m2 0h1m1 0h1m1 0h3m4 0h3m1 0h3m1 0h1m1 0h6m1 0h2m-37 1h1m2 0h1m1 0h2m1 0h1m3 0h5m5 0h4m1 0h1m2 0h2m3 0h2m-37 1h6m4 0h3m1 0h3m1 0h6m1 0h2m1 0h4m-32 1h1m2 0h2m1 0h1m1 0h11m1 0h2m4 0h2m5 0h4m-37 1h1m1 0h2m3 0h2m1 0h1m1 0h1m3 0h1m1 0h2m4 0h1m1 0h2m1 0h3m1 0h2m1 0h1m-37 1h1m1 0h1m1 0h6m1 0h3m2 0h2m1 0h1m2 0h5m1 0h5m1 0h3m-29 1h1m1 0h1m1 0h2m1 0h1m3 0h1m2 0h2m4 0h1m3 0h1m2 0h2m-37 1h7m2 0h3m1 0h3m1 0h3m3 0h3m2 0h1m1 0h1m1 0h1m3 0h1m-37 1h1m5 0h1m3 0h1m2 0h4m3 0h1m2 0h1m3 0h2m3 0h1m-33 1h1m1 0h3m1 0h1m3 0h2m5 0h1m2 0h4m1 0h8m1 0h3m-37 1h1m1 0h3m1 0h1m5 0h4m3 0h2m1 0h1m6 0h2m4 0h2m-37 1h1m1 0h3m1 0h1m4 0h1m3 0h1m1 0h2m1 0h1m1 0h1m3 0h1m2 0h1m3 0h1m1 0h2m-37 1h1m5 0h1m3 0h3m2 0h1m3 0h2m2 0h1m2 0h1m1 0h1m3 0h2m2 0h1m-37 1h7m1 0h2m2 0h2m1 0h2m1 0h1m1 0h1m2 0h2m1 0h1m1 0h2m1 0h1m1 0h2m1 0h1"/></svg></a><figcaption>PTW PACKAGE</figcaption></figure></div>
   </div>
 </section>
+
+<div id="draftBar" class="draft-bar" role="status"><span id="draftMsg">Draft restored from this browser. Attached files must be re-selected.</span><button type="button" id="clearDraftBtn">Clear draft</button></div>
 
 <form id="f" novalidate>
 <input type="text" name="website" id="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;width:1px;height:1px" aria-hidden="true">
@@ -204,7 +214,8 @@ button{font:inherit;cursor:pointer}
 <!-- PART F -->
 <section class="part"><h2><span class="tag">PART F</span> Supporting Documents</h2>
 <div class="body">
-  <p id="upCount" style="margin:0 0 8px;font-weight:700"></p>
+  <p id="upCount" style="margin:0 0 4px;font-weight:700"></p>
+  <p id="sizeMeter" class="size-meter"></p>
   <p style="margin:0 0 10px;color:var(--mut);font-size:12.5px">Accepted: PDF, DOC, DOCX, XLS, XLSX, JPG, PNG &middot; Files are compressed automatically before upload (photos are resized; other files are zipped when this helps). Maximum <b>5 MB per file</b> and 20 MB in total after compression; up to 10 files per document.</p>
   <div class="note"><b>Tip for large PDFs:</b> re-save or print the PDF using a &ldquo;smaller size / reduce file size&rdquo; option, or scan documents at 150 dpi in black &amp; white or grayscale. Photos are reduced automatically.</div>
   <div class="docs" id="docs"></div>
@@ -310,6 +321,16 @@ function updateCount(){
   const el = $("upCount"); if(!el) return;
   el.style.color = done>=need.length ? "var(--ok)" : "var(--err)";
   el.textContent = "Uploaded: "+done+" / "+need.length+" (Safety Personnel Certificate is required for 5 or more workers; Machine Certificate is required when a machine is listed in Part D; Drawing Layout and Safety Data Sheet only if applicable)";
+  const sm = $("sizeMeter");
+  if(sm){
+    let bytes = 0, count = 0;
+    DOCS.forEach(d=>files[d.k].forEach(f=>{ bytes += f.size; count++; }));
+    const mb = bytes / 1048576;
+    sm.className = "size-meter" + (mb > 20 ? " over" : mb > 15 ? " warn" : "");
+    sm.textContent = count
+      ? "Selected files: "+count+" ("+mb.toFixed(2)+" MB before compression · 20 MB max total after compression)"+(mb > 20 ? " — may exceed 20 MB limit unless compression reduces size" : "")
+      : "Selected files: 0 (0.00 MB / 20 MB max total after compression)";
+  }
 }
 
 /* ---- work location: one required "specific location" box per ticked area ---- */
@@ -503,6 +524,7 @@ $("f").addEventListener("submit",async e=>{
     try{ j = await res.json(); }catch(e){}
     if(!res.ok || !j.ok) throw new Error(j.message || ("Server error ("+res.status+")"));
     setProg(100,"");
+    clearDraft();
     $("f").style.display="none";
     const hn=$("hostName").value.trim().replace(/[<>&"]/g,"");
     let wa=$("hostPhone").value.replace(/\D/g,"");
@@ -519,7 +541,85 @@ $("f").addEventListener("submit",async e=>{
     $("status").textContent="Submission failed: "+String(err.message).replace(/[. ]+$/,"")+". Please try again; if it keeps failing, contact the facility team.";
   }
 });
-$("cancelBtn").onclick=()=>{ if(confirm("Discard this application and clear the form?")) location.reload(); };
+/* ---- collapsible notice ---- */
+const NOTICE_KEY = "vwp_notice_collapsed";
+function setNoticeCollapsed(col){
+  const box = $("noticeBox"), btn = $("noticeToggle");
+  if(!box || !btn) return;
+  box.classList.toggle("collapsed", col);
+  btn.textContent = col ? "Show notice & QR codes" : "Hide notice";
+  btn.setAttribute("aria-expanded", String(!col));
+  try{ localStorage.setItem(NOTICE_KEY, col ? "1" : "0"); }catch(e){}
+}
+$("noticeToggle").onclick = ()=>setNoticeCollapsed(!$("noticeBox").classList.contains("collapsed"));
+try{ if(localStorage.getItem(NOTICE_KEY) === "1") setNoticeCollapsed(true); }catch(e){}
+
+/* ---- local draft auto-save (text & selections) ---- */
+const DRAFT_KEY = "vwp_draft_v1";
+const DRAFT_FIELDS = ["hostName","hostEmail","hostPhone","reqName","reqPos","reqCo","reqTel","reqType","plant","po","title","desc","workers","start","end","cat","mcName","mcCo","mcDosh"];
+let draftTimer = null;
+function saveDraft(){
+  try{
+    const fields = {};
+    DRAFT_FIELDS.forEach(id=>{ const el=$(id); if(el) fields[id] = el.value; });
+    const locs = pickedLocs().map(v=>({ area:v, specific:LOC_BOXES[v].ta.value }));
+    const permits = [...document.querySelectorAll("#permits input:checked")].map(c=>c.value);
+    const machines = collect("machine"), equipment = collect("equipment"), chemicals = collect("chemical"), sub = collect("sub");
+    const hasContent = Object.values(fields).some(v=>String(v||"").trim()) || locs.length || machines.length || equipment.length || chemicals.length || sub.length;
+    if(!hasContent){ localStorage.removeItem(DRAFT_KEY); return; }
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ fields, locs, permits, machines, equipment, chemicals, sub, savedAt:Date.now() }));
+  }catch(e){}
+}
+function scheduleDraft(){ clearTimeout(draftTimer); draftTimer = setTimeout(saveDraft, 250); }
+function clearDraft(){
+  try{ localStorage.removeItem(DRAFT_KEY); }catch(e){}
+  $("draftBar")?.classList.remove("show");
+}
+function fillDynamic(kind, rows){
+  if(!Array.isArray(rows) || !rows.length) return;
+  const box = $(kind); box.innerHTML = "";
+  rows.forEach(obj=>{
+    addRow(kind);
+    const r = box.lastElementChild;
+    r.querySelectorAll("input").forEach(inp=>{ if(obj[inp.dataset.f] != null) inp.value = obj[inp.dataset.f]; });
+  });
+}
+function restoreDraft(){
+  try{
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if(!raw) return;
+    const d = JSON.parse(raw);
+    if(!d || typeof d !== "object") return;
+    if(d.fields) DRAFT_FIELDS.forEach(id=>{ const el=$(id); if(el && d.fields[id] != null) el.value = d.fields[id]; });
+    if(Array.isArray(d.locs)){
+      const map = Object.fromEntries(d.locs.map(x=>[x.area, x.specific||""]));
+      document.querySelectorAll("#locs input").forEach(cb=>{
+        const on = Object.prototype.hasOwnProperty.call(map, cb.value);
+        cb.checked = on;
+        LOC_BOXES[cb.value].wrap.style.display = on ? "block" : "none";
+        LOC_BOXES[cb.value].ta.value = on ? map[cb.value] : "";
+      });
+    }
+    if(Array.isArray(d.permits) && d.permits.length){
+      const set = new Set(d.permits);
+      document.querySelectorAll("#permits input").forEach(cb=>{ cb.checked = set.has(cb.value); });
+    }
+    fillDynamic("machine", d.machines);
+    fillDynamic("equipment", d.equipment);
+    fillDynamic("chemical", d.chemicals);
+    fillDynamic("sub", d.sub);
+    updateMachineDoc();
+    updateCond();
+    $("draftBar").classList.add("show");
+  }catch(e){}
+}
+$("f").addEventListener("input", scheduleDraft);
+$("f").addEventListener("change", scheduleDraft);
+$("f").addEventListener("click", e=>{ if(e.target.closest(".del, [data-add]")) setTimeout(scheduleDraft, 0); });
+$("clearDraftBtn").onclick = ()=>{ if(confirm("Clear your saved draft and start fresh?")){ clearDraft(); location.reload(); } };
+
+$("cancelBtn").onclick=()=>{ if(confirm("Discard this application and clear the form?")){ clearDraft(); location.reload(); } };
+restoreDraft();
 updateCond();
 </script>
 </body>
