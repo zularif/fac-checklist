@@ -114,8 +114,13 @@ export default function Permits() {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [open, setOpen] = useState(null)
+  const [modalId, setModalId] = useState(null)
+  const [view, setView] = useState('list')
   const [filter, setFilter] = useState('All')
+  const [picFilter, setPicFilter] = useState('All')
   const [search, setSearch] = useState('')
+  const [dragId, setDragId] = useState(null)
+  const [dragOverStatus, setDragOverStatus] = useState(null)
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -131,14 +136,34 @@ export default function Permits() {
   const overdueRows = useMemo(() => rows.filter((r) => isOverOneMonth(r.created_at)), [rows])
   const overdueCount = overdueRows.length
 
-  const shown = useMemo(() => {
+  const picNames = useMemo(() => {
+    const names = new Set()
+    for (const r of rows) {
+      const name = String(r.data?.host?.name || '').trim()
+      if (name) names.add(name)
+    }
+    return Array.from(names).sort((a, b) => a.localeCompare(b))
+  }, [rows])
+
+  const baseFiltered = useMemo(() => {
     const q = search.trim().toLowerCase()
     return rows.filter((r) => {
-      const matchesFilter = filter === 'All' || (filter === OVER_ONE_MONTH ? isOverOneMonth(r.created_at) : r.status === filter)
+      const hostName = String(r.data?.host?.name || '').trim()
+      const matchesPic = picFilter === 'All' || hostName === picFilter
       const matchesSearch = !q || [r.ref, r.title, r.requestor_company, r.requestor_name, r.plant, r.data?.host?.name, r.data?.host?.email].some((v) => String(v || '').toLowerCase().includes(q))
-      return matchesFilter && matchesSearch
+      return matchesPic && matchesSearch
     })
-  }, [rows, filter, search])
+  }, [rows, picFilter, search])
+
+  const shown = useMemo(() => {
+    return baseFiltered.filter((r) => filter === 'All' || (filter === OVER_ONE_MONTH ? isOverOneMonth(r.created_at) : r.status === filter))
+  }, [baseFiltered, filter])
+
+  const kanbanRows = useMemo(() => {
+    return filter === OVER_ONE_MONTH ? baseFiltered.filter((r) => isOverOneMonth(r.created_at)) : baseFiltered
+  }, [baseFiltered, filter])
+
+  const modalRow = useMemo(() => (modalId ? rows.find((r) => r.id === modalId) || null : null), [rows, modalId])
 
   async function copyLink() {
     try {
@@ -182,6 +207,7 @@ export default function Permits() {
       toast.error(error.message)
     } else {
       setOpen(null)
+      setModalId(null)
       toast.success(`Deleted ${r.ref}.`)
       load()
     }
@@ -206,6 +232,7 @@ export default function Permits() {
       toast.success(`Deleted ${deleted} application(s) older than 1 month.`)
     }
     setOpen(null)
+    setModalId(null)
     load()
   }
   async function get(f) {
@@ -254,11 +281,50 @@ export default function Permits() {
         </button>
       </div>
       <PushToggle />
-      <input type="search" placeholder="Search reference, company, title…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ marginBottom: 8 }} />
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
+        <input
+          type="search"
+          placeholder="Search reference, company, title…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          style={{ flex: '1 1 220px', marginBottom: 0 }}
+        />
+        <select
+          aria-label="Filter by PIC name"
+          value={picFilter}
+          onChange={(e) => setPicFilter(e.target.value)}
+          style={{ width: 'auto', minWidth: 160, marginBottom: 0 }}
+        >
+          <option value="All">All PICs ({rows.length})</option>
+          {picNames.map((name) => (
+            <option key={name} value={name}>{name}</option>
+          ))}
+        </select>
+        <div className="seg-tabs" role="tablist" aria-label="View mode">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === 'list'}
+            className={'seg-tab' + (view === 'list' ? ' active' : '')}
+            onClick={() => setView('list')}
+          >
+            <i className="ti ti-list" aria-hidden="true" />List
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === 'kanban'}
+            className={'seg-tab' + (view === 'kanban' ? ' active' : '')}
+            onClick={() => setView('kanban')}
+          >
+            <i className="ti ti-layout-kanban" aria-hidden="true" />Kanban
+          </button>
+        </div>
+      </div>
       <div className="chip-row">
-        {['All', ...STATUSES].map((s) => (
+        {(view === 'kanban' ? ['All'] : ['All', ...STATUSES]).map((s) => (
           <button key={s} type="button" className={'chip' + (filter === s ? ' active' : '')} onClick={() => setFilter(s)}>
-            {s}{s !== 'All' ? ` (${rows.filter((r) => r.status === s).length})` : ` (${rows.length})`}
+            {s}{s !== 'All' ? ` (${baseFiltered.filter((r) => r.status === s).length})` : ` (${baseFiltered.length})`}
           </button>
         ))}
         <button
@@ -270,7 +336,7 @@ export default function Permits() {
           onClick={() => setFilter(OVER_ONE_MONTH)}
         >
           <i className="ti ti-flag-filled" aria-hidden="true" style={{ marginRight: 4 }} />
-          {OVER_ONE_MONTH} ({overdueCount})
+          {OVER_ONE_MONTH} ({baseFiltered.filter((r) => isOverOneMonth(r.created_at)).length})
         </button>
       </div>
       {overdueCount > 0 && (
@@ -296,10 +362,99 @@ export default function Permits() {
         </div>
       )}
       {msg && <p className="error-text" role="alert">{msg}</p>}
-      {loading ? <p className="center-msg">Loading…</p> : shown.length === 0 ? <p className="center-msg">No applications found.</p> : (
+      {loading ? <p className="center-msg">Loading…</p> : view === 'kanban' ? (
+        <div className="board-wrap">
+          {STATUSES.map((status) => {
+            const cards = kanbanRows.filter((r) => r.status === status)
+            const statusColor = STATUS_COLORS[status] || STATUS_COLORS.Closed
+            const dotColor = status === 'New' ? 'var(--blue)' : statusColor.color
+            const isDropTarget = dragOverStatus === status
+            return (
+              <div
+                key={status}
+                className="board-col"
+                style={isDropTarget ? { outline: '2px dashed var(--blue)', background: 'var(--blue-tint)' } : undefined}
+                onDragOver={(e) => {
+                  e.preventDefault()
+                  e.dataTransfer.dropEffect = 'move'
+                  if (dragOverStatus !== status) setDragOverStatus(status)
+                }}
+                onDragLeave={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget)) setDragOverStatus((cur) => (cur === status ? null : cur))
+                }}
+                onDrop={(e) => {
+                  e.preventDefault()
+                  const id = e.dataTransfer.getData('text/plain') || dragId
+                  setDragId(null)
+                  setDragOverStatus(null)
+                  const card = rows.find((x) => x.id === id)
+                  if (card && card.status !== status && !busy) setStatus(card, status)
+                }}
+              >
+                <div className="board-col-head">
+                  <span className="dot" style={{ background: dotColor }} />
+                  <span>{status}</span>
+                  <span className="board-count">{cards.length}</span>
+                </div>
+                <div className="board-col-body">
+                  {cards.map((r) => {
+                    const overdue = isOverOneMonth(r.created_at)
+                    const hostName = r.data?.host?.name
+                    return (
+                      <div
+                        key={r.id}
+                        className="board-card"
+                        draggable={!busy}
+                        onDragStart={(e) => {
+                          setDragId(r.id)
+                          e.dataTransfer.setData('text/plain', r.id)
+                          e.dataTransfer.effectAllowed = 'move'
+                        }}
+                        onDragEnd={() => {
+                          setDragId(null)
+                          setDragOverStatus(null)
+                        }}
+                        onClick={() => setModalId(r.id)}
+                        style={{
+                          borderColor: overdue ? 'var(--danger)' : undefined,
+                          opacity: dragId === r.id ? 0.55 : 1,
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                          <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)' }}>{r.ref}</span>
+                          {overdue && (
+                            <span className="chip" style={{ ...FLAG_BADGE_STYLE, height: 20, fontSize: 10.5, padding: '0 6px' }}>
+                              <i className="ti ti-flag-filled" aria-hidden="true" />&gt; 1 mo
+                            </span>
+                          )}
+                        </div>
+                        <p className="board-card-title">{r.title}</p>
+                        <p className="board-card-meta">
+                          {r.requestor_company} · {r.plant}
+                          {hostName ? ` · PIC: ${hostName}` : ''}
+                        </p>
+                        <select
+                          className="board-move"
+                          aria-label={`Change status for ${r.ref}`}
+                          value={r.status}
+                          disabled={busy}
+                          onClick={(e) => e.stopPropagation()}
+                          onChange={(e) => setStatus(r, e.target.value)}
+                        >
+                          {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+                        </select>
+                      </div>
+                    )
+                  })}
+                  {cards.length === 0 && <p className="board-empty">—</p>}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      ) : shown.length === 0 ? <p className="center-msg">No applications found.</p> : (
         <div className="card-grid">
           {shown.map((r) => {
-            const d = r.data || {}
             const isOpen = open === r.id
             const overdue = isOverOneMonth(r.created_at)
             const days = overdue ? ageDays(r.created_at) : 0
@@ -321,73 +476,13 @@ export default function Permits() {
                   <p style={{ margin: '3px 0 0', fontSize: 12.5 }}>{r.requestor_company} · {r.plant} · {r.request_type} · {r.total_workers} workers</p>
                   <p style={{ margin: '2px 0 0', fontSize: 12, opacity: 0.7 }}>
                     {r.ref} · {when(r.created_at)}
+                    {r.data?.host?.name ? ` · PIC: ${r.data.host.name}` : ''}
                     {overdue && <span style={{ color: 'var(--danger)', fontWeight: 600 }}> · {days}d old (advised to delete)</span>}
                   </p>
                 </button>
                 {isOpen && (
                   <div style={{ marginTop: 10, borderTop: '1px solid var(--border)', paddingTop: 8 }}>
-                    {overdue && (
-                      <div className="banner-danger" style={{ alignItems: 'center', margin: '0 0 10px' }}>
-                        <i className="ti ti-flag-filled" aria-hidden="true" />
-                        <span>
-                          <b>Over 1 month old ({days} days):</b> Advised to delete this application
-                          {isAdmin ? ' after downloading any required documents.' : ' — please ask an Admin to delete it.'}
-                        </span>
-                      </div>
-                    )}
-                    <Row label="Requestor" value={`${r.requestor_name} (${r.requestor_position}) · ${r.requestor_contact}`} />
-                    <Row label="Host (Part A)" value={d.host?.name ? `${d.host.name} · ${d.host.email}${d.host.phone ? ' · ' + d.host.phone : ''}` : ''} />
-                    <Row label="Work" value={r.description} />
-                    <Row label="Dates" value={`${r.start_date} to ${r.target_date}`} />
-                    <Row label="Category" value={r.work_category} />
-                    {(d.locations?.length ? d.locations : r.work_location ? [{ area: r.work_location, specific: '' }] : []).map((l) => (
-                      <Row key={l.area} label={l.area} value={l.specific || '(no specific location given)'} />
-                    ))}
-                    <Row label="PO number" value={r.po_number} />
-                    <Row label="Permits" value={r.permit_types} />
-                    <Row label="Machines" value={(d.machines || []).map((x) => `${x.name} ×${x.qty}`).join(', ')} />
-                    <Row label="Equipment" value={(d.equipment || []).map((x) => `${x.name} ×${x.qty}`).join(', ')} />
-                    <Row label="Chemicals" value={(d.chemicals || []).map((x) => `${x.name} (${x.qty})`).join(', ')} />
-                    <Row label="Maincon safety" value={d.mainconSafety?.name ? `${d.mainconSafety.name} · ${d.mainconSafety.company} · DOSH ${d.mainconSafety.dosh}` : ''} />
-                    <Row label="Sub-contractors" value={(d.subcontractors || []).map((x) => `${x.company} / ${x.safetyName} / DOSH ${x.dosh}`).join('; ')} />
-                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '10px 0 4px' }}>
-                      <button type="button" className="btn-primary" style={{ width: 'auto', padding: '8px 14px' }} disabled={busy} onClick={() => getZip(r)}>
-                        <i className="ti ti-file-zip" aria-hidden="true" />Download ZIP (application PDF + documents)
-                      </button>
-                      <button type="button" className="btn-secondary" style={{ width: 'auto', padding: '8px 14px' }} disabled={busy} onClick={() => getPdf(r)}>
-                        <i className="ti ti-file-type-pdf" aria-hidden="true" />Application PDF only
-                      </button>
-                    </div>
-                    <p style={{ margin: '10px 0 4px', fontWeight: 700, fontSize: 13 }}>Documents</p>
-                    {(r.files || []).map((f) => (
-                      <button key={f.key} type="button" className="btn-secondary" style={{ width: 'auto', padding: '6px 12px', margin: '0 6px 6px 0' }} onClick={() => get(f)}>
-                        <i className="ti ti-download" aria-hidden="true" />{f.label}: {f.name} <span style={{ opacity: 0.6 }}>({kb(f.size)}{f.encoding === 'gzip' ? ', zipped' : ''})</span>
-                      </button>
-                    ))}
-                    <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8, flexWrap: 'wrap' }}>
-                      <label style={{ fontSize: 13 }}>Status{' '}
-                        <select value={r.status} disabled={busy} onChange={(e) => setStatus(r, e.target.value)} style={{ width: 'auto' }}>
-                          {STATUSES.map((s) => <option key={s}>{s}</option>)}
-                        </select>
-                      </label>
-                      {isAdmin && (
-                        <button
-                          type="button"
-                          className="btn-secondary"
-                          style={{
-                            width: 'auto',
-                            padding: '6px 12px',
-                            color: 'var(--danger)',
-                            background: overdue ? 'var(--danger-tint)' : undefined,
-                            borderColor: overdue ? 'var(--danger)' : undefined,
-                          }}
-                          disabled={busy}
-                          onClick={() => remove(r)}
-                        >
-                          <i className="ti ti-trash" aria-hidden="true" />Delete
-                        </button>
-                      )}
-                    </div>
+                    <PermitDetails r={r} isAdmin={isAdmin} busy={busy} onGet={get} onGetPdf={getPdf} onGetZip={getZip} onSetStatus={setStatus} onRemove={remove} />
                   </div>
                 )}
               </div>
@@ -395,6 +490,96 @@ export default function Permits() {
           })}
         </div>
       )}
+      {modalRow && (
+        <div className="fe-modal-overlay" role="dialog" aria-modal="true" aria-label={`Permit ${modalRow.ref}`} onClick={() => setModalId(null)}>
+          <div className="fe-modal fe-list-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="fe-modal-head" style={{ justifyContent: 'space-between' }}>
+              <div style={{ minWidth: 0 }}>
+                <p className="fe-modal-code" style={{ overflowWrap: 'anywhere' }}>{modalRow.title}</p>
+                <p className="fe-modal-sub">{modalRow.ref} · {modalRow.requestor_company} · {when(modalRow.created_at)}</p>
+              </div>
+              <button type="button" className="btn-secondary" style={{ width: 'auto', minHeight: 32, padding: '4px 10px' }} onClick={() => setModalId(null)} aria-label="Close">
+                <i className="ti ti-x" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="fe-modal-body">
+              <PermitDetails r={modalRow} isAdmin={isAdmin} busy={busy} onGet={get} onGetPdf={getPdf} onGetZip={getZip} onSetStatus={setStatus} onRemove={remove} />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
+  )
+}
+
+function PermitDetails({ r, isAdmin, busy, onGet, onGetPdf, onGetZip, onSetStatus, onRemove }) {
+  const d = r.data || {}
+  const overdue = isOverOneMonth(r.created_at)
+  const days = overdue ? ageDays(r.created_at) : 0
+  return (
+    <>
+      {overdue && (
+        <div className="banner-danger" style={{ alignItems: 'center', margin: '0 0 10px' }}>
+          <i className="ti ti-flag-filled" aria-hidden="true" />
+          <span>
+            <b>Over 1 month old ({days} days):</b> Advised to delete this application
+            {isAdmin ? ' after downloading any required documents.' : ' — please ask an Admin to delete it.'}
+          </span>
+        </div>
+      )}
+      <Row label="Requestor" value={`${r.requestor_name} (${r.requestor_position}) · ${r.requestor_contact}`} />
+      <Row label="Host (Part A)" value={d.host?.name ? `${d.host.name} · ${d.host.email}${d.host.phone ? ' · ' + d.host.phone : ''}` : ''} />
+      <Row label="Work" value={r.description} />
+      <Row label="Dates" value={`${r.start_date} to ${r.target_date}`} />
+      <Row label="Category" value={r.work_category} />
+      {(d.locations?.length ? d.locations : r.work_location ? [{ area: r.work_location, specific: '' }] : []).map((l) => (
+        <Row key={l.area} label={l.area} value={l.specific || '(no specific location given)'} />
+      ))}
+      <Row label="PO number" value={r.po_number} />
+      <Row label="Permits" value={r.permit_types} />
+      <Row label="Machines" value={(d.machines || []).map((x) => `${x.name} ×${x.qty}`).join(', ')} />
+      <Row label="Equipment" value={(d.equipment || []).map((x) => `${x.name} ×${x.qty}`).join(', ')} />
+      <Row label="Chemicals" value={(d.chemicals || []).map((x) => `${x.name} (${x.qty})`).join(', ')} />
+      <Row label="Maincon safety" value={d.mainconSafety?.name ? `${d.mainconSafety.name} · ${d.mainconSafety.company} · DOSH ${d.mainconSafety.dosh}` : ''} />
+      <Row label="Sub-contractors" value={(d.subcontractors || []).map((x) => `${x.company} / ${x.safetyName} / DOSH ${x.dosh}`).join('; ')} />
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '10px 0 4px' }}>
+        <button type="button" className="btn-primary" style={{ width: 'auto', padding: '8px 14px' }} disabled={busy} onClick={() => onGetZip(r)}>
+          <i className="ti ti-file-zip" aria-hidden="true" />Download ZIP (application PDF + documents)
+        </button>
+        <button type="button" className="btn-secondary" style={{ width: 'auto', padding: '8px 14px' }} disabled={busy} onClick={() => onGetPdf(r)}>
+          <i className="ti ti-file-type-pdf" aria-hidden="true" />Application PDF only
+        </button>
+      </div>
+      <p style={{ margin: '10px 0 4px', fontWeight: 700, fontSize: 13 }}>Documents</p>
+      {(r.files || []).map((f) => (
+        <button key={f.key} type="button" className="btn-secondary" style={{ width: 'auto', padding: '6px 12px', margin: '0 6px 6px 0' }} onClick={() => onGet(f)}>
+          <i className="ti ti-download" aria-hidden="true" />{f.label}: {f.name} <span style={{ opacity: 0.6 }}>({kb(f.size)}{f.encoding === 'gzip' ? ', zipped' : ''})</span>
+        </button>
+      ))}
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8, flexWrap: 'wrap' }}>
+        <label style={{ fontSize: 13 }}>Status{' '}
+          <select value={r.status} disabled={busy} onChange={(e) => onSetStatus(r, e.target.value)} style={{ width: 'auto' }}>
+            {STATUSES.map((s) => <option key={s}>{s}</option>)}
+          </select>
+        </label>
+        {isAdmin && (
+          <button
+            type="button"
+            className="btn-secondary"
+            style={{
+              width: 'auto',
+              padding: '6px 12px',
+              color: 'var(--danger)',
+              background: overdue ? 'var(--danger-tint)' : undefined,
+              borderColor: overdue ? 'var(--danger)' : undefined,
+            }}
+            disabled={busy}
+            onClick={() => onRemove(r)}
+          >
+            <i className="ti ti-trash" aria-hidden="true" />Delete
+          </button>
+        )}
+      </div>
+    </>
   )
 }
