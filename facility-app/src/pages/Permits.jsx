@@ -136,20 +136,29 @@ export default function Permits() {
   const overdueRows = useMemo(() => rows.filter((r) => isOverOneMonth(r.created_at)), [rows])
   const overdueCount = overdueRows.length
 
-  const picNames = useMemo(() => {
-    const names = new Set()
+  const picOptions = useMemo(() => {
+    const byKey = new Map()
     for (const r of rows) {
+      const email = String(r.data?.host?.email || '').trim().toLowerCase()
       const name = String(r.data?.host?.name || '').trim()
-      if (name) names.add(name)
+      const key = email || (name ? `name:${name.toLowerCase()}` : '')
+      if (!key) continue
+      if (!byKey.has(key)) {
+        byKey.set(key, { key, name: name || email })
+      } else if (name && byKey.get(key).name === email) {
+        byKey.set(key, { key, name })
+      }
     }
-    return Array.from(names).sort((a, b) => a.localeCompare(b))
+    return Array.from(byKey.values()).sort((a, b) => a.name.localeCompare(b.name))
   }, [rows])
 
   const baseFiltered = useMemo(() => {
     const q = search.trim().toLowerCase()
     return rows.filter((r) => {
-      const hostName = String(r.data?.host?.name || '').trim()
-      const matchesPic = picFilter === 'All' || hostName === picFilter
+      const email = String(r.data?.host?.email || '').trim().toLowerCase()
+      const name = String(r.data?.host?.name || '').trim()
+      const key = email || (name ? `name:${name.toLowerCase()}` : '')
+      const matchesPic = picFilter === 'All' || key === picFilter
       const matchesSearch = !q || [r.ref, r.title, r.requestor_company, r.requestor_name, r.plant, r.data?.host?.name, r.data?.host?.email].some((v) => String(v || '').toLowerCase().includes(q))
       return matchesPic && matchesSearch
     })
@@ -296,8 +305,8 @@ export default function Permits() {
           style={{ width: 'auto', minWidth: 160, marginBottom: 0 }}
         >
           <option value="All">All PICs ({rows.length})</option>
-          {picNames.map((name) => (
-            <option key={name} value={name}>{name}</option>
+          {picOptions.map((p) => (
+            <option key={p.key} value={p.key}>{p.name}</option>
           ))}
         </select>
         <div className="seg-tabs" role="tablist" aria-label="View mode">
